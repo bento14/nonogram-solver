@@ -626,14 +626,20 @@ const I = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const O = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 const ids = readdirSync(I).sort();
 // Budgets are by work (line solves), never the clock: two runs must write
-// identical bytes. Calibrated so the whole set stays inside the 60s wall:
-// small puzzles solve in milliseconds; the 40-50 tier gets the biggest share
-// (it sometimes solves), the 60-70 tier a smaller one (it never has in
-// testing, so extra work there only burns wall).
+// identical bytes. Calibrated 2026-12-02 after the server's dev-phase grade
+// run timed out: locally the old budgets took ~40 s on practice (~55 s on a
+// fresh draw) of the 60 s wall, and the server sandbox runs slower, so the
+// old run timed out. Small puzzles solve in milliseconds; the 40-50 tier
+// solves that solve at all do so within ~35k work (observed max over 4
+// drawn sets), so 60k keeps every observed solve with headroom while an
+// unsolved one costs ~1.5 s instead of ~13 s; the 60-70 tier never solved
+// in testing at 150k, so 12k only pays for propagation plus a little
+// probing. Worst case is now ~6 s locally, ~3x headroom for a slower
+// server and a harder draw.
 ids.forEach((id) => {
   const puzzle = readPuzzle(readFileSync(join(I, id, 'puzzle.txt'), 'utf8'));
   const size = Math.max(puzzle.width, puzzle.height);
-  const budget = size <= 30 ? 150_000 : size <= 50 ? 500_000 : 150_000;
+  const budget = size <= 30 ? 150_000 : size <= 50 ? 60_000 : 12_000;
   const solver = new Solver(puzzle, budget, 200_000);
   const grid = solver.solve();
   process.stderr.write(`${id}: ${puzzle.width}x${puzzle.height} work=${solver.searchWork} nodes=${solver.searchNodes} ms=${solver.searchMs} out=${solver.out} solved=${verify(puzzle, grid)}\n`);
